@@ -5,60 +5,53 @@ import retrace.minigame.MiniGameType;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
-import java.util.stream.Collectors;
 
-/** 5 skor tertinggi per minigame, disimpan di saves/scoreboard.properties. */
+/**
+ * Keeps the best Game Mode score for each (minigame, stage) pair, stored in
+ * saves/scoreboard.properties. A stage's key is "type.stage", e.g. "snake.2".
+ */
 public class ScoreBoard {
-    private static final int MAX_ENTRIES = 5;
-
     private final Path file = Paths.get(Config.SAVE_DIR, "scoreboard.properties");
-    private final Map<MiniGameType, List<Integer>> scores = new EnumMap<>(MiniGameType.class);
+    private final Map<String, Integer> best = new HashMap<>();
 
     public ScoreBoard() {
         Properties props = PropertiesIO.read(file);
-        for (MiniGameType type : MiniGameType.values()) {
-            List<Integer> list = new ArrayList<>();
-            if (props != null) {
-                for (String part : props.getProperty(type.getKey(), "").split(",")) {
-                    try {
-                        if (!part.isBlank()) list.add(Integer.parseInt(part.trim()));
-                    } catch (NumberFormatException ignored) {
-                        // lewati nilai rusak
-                    }
-                }
+        if (props == null) return;
+        for (String name : props.stringPropertyNames()) {
+            try {
+                best.put(name, Integer.parseInt(props.getProperty(name).trim()));
+            } catch (NumberFormatException ignored) {
+                // skip a corrupted entry
             }
-            list.sort(Comparator.reverseOrder());
-            scores.put(type, list);
         }
     }
 
-    public List<Integer> getScores(MiniGameType type) {
-        return Collections.unmodifiableList(scores.get(type));
+    private static String key(MiniGameType type, int stageIndex) {
+        return type.getKey() + "." + stageIndex;
     }
 
-    /** Mengembalikan peringkat (1..5) atau -1 bila tidak masuk papan skor. */
-    public int submit(MiniGameType type, int score) {
-        List<Integer> list = scores.get(type);
-        list.add(score);
-        list.sort(Comparator.reverseOrder());
-        int rank = list.indexOf(score) + 1;
-        while (list.size() > MAX_ENTRIES) list.remove(list.size() - 1);
+    /** Best score for a stage, or 0 if it has never been cleared. */
+    public int getBest(MiniGameType type, int stageIndex) {
+        return best.getOrDefault(key(type, stageIndex), 0);
+    }
+
+    /** Records a score; returns true if it beats the stored best for this stage. */
+    public boolean submit(MiniGameType type, int stageIndex, int score) {
+        String key = key(type, stageIndex);
+        int previous = best.getOrDefault(key, 0);
+        if (score <= previous) return false;
+        best.put(key, score);
         save();
-        return rank <= MAX_ENTRIES ? rank : -1;
+        return true;
     }
 
     private void save() {
         Properties props = new Properties();
-        for (MiniGameType type : MiniGameType.values()) {
-            props.setProperty(type.getKey(),
-                    scores.get(type).stream().map(String::valueOf).collect(Collectors.joining(",")));
+        for (Map.Entry<String, Integer> entry : best.entrySet()) {
+            props.setProperty(entry.getKey(), String.valueOf(entry.getValue()));
         }
         PropertiesIO.write(file, props, "Re:Trace scoreboard");
     }
