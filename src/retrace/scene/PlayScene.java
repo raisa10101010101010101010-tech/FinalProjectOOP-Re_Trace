@@ -6,6 +6,7 @@ import retrace.minigame.MiniGameStrategy;
 import retrace.minigame.MiniGameType;
 import retrace.minigame.PlayerInput;
 import retrace.puzzle.PuzzleFactory;
+import retrace.network.ApiClient;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
@@ -20,6 +21,7 @@ public class PlayScene extends Scene implements MiniGameObserver {
     private final MiniGameStrategy game;
     private boolean finished, won, newBest;
     private int score;
+    private volatile String syncStatus = "";
 
     public PlayScene(GameContext ctx, MiniGameType type, int stageIndex, Difficulty difficulty) {
         super(ctx);
@@ -47,6 +49,18 @@ public class PlayScene extends Scene implements MiniGameObserver {
         won = true;
         this.score = score;
         newBest = ctx.getScoreBoard().submit(type, stageIndex, score);
+
+        if (ApiClient.isLoggedIn()) {
+            syncStatus = "Menyimpan skor ke server...";
+            new Thread(() -> {
+                ApiClient.Response res = ApiClient.submitScore(
+                        type.name(), stageIndex, score, difficulty.name()
+                );
+                syncStatus = res.message();
+            }).start();
+        } else {
+            syncStatus = "Login di menu Account untuk masuk leaderboard.";
+        }
     }
 
     @Override
@@ -88,6 +102,15 @@ public class PlayScene extends Scene implements MiniGameObserver {
         if (won) {
             GFX.drawCentered(g, "Score: " + score, Config.WIDTH / 2, 290);
             if (newBest) GFX.drawCentered(g, "NEW BEST!", Config.WIDTH / 2, 335);
+
+            // --- BAGIAN YANG DITAMBAHKAN ---
+            if (!syncStatus.isEmpty()) {
+                g.setFont(Config.FONT_SMALL);
+                g.setColor(Config.ACCENT);
+                GFX.drawCentered(g, syncStatus, Config.WIDTH / 2, 375);
+                g.setColor(Config.TEXT);
+            }
+            // -------------------------------
         } else {
             GFX.drawCentered(g, "Too many errors", Config.WIDTH / 2, 290);
         }

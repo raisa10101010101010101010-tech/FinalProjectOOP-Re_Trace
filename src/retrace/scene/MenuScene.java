@@ -2,6 +2,7 @@ package retrace.scene;
 
 import retrace.asset.SpriteId;
 import retrace.core.*;
+import retrace.network.ApiClient;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
@@ -18,7 +19,7 @@ public class MenuScene extends Scene {
     private static final double HOLD_END = UNBLUR_END + 2.0;                     // title rests centered 2 s
     private static final double MOVE_END = HOLD_END + 0.7;                       // title moves up
 
-    private final MenuList menu = new MenuList("Story Mode", "Game Mode", "Exit");
+    private final MenuList menu = new MenuList("Story Mode", "Game Mode", "Leaderboard", "Account", "Exit");
     private double time;
     private String message = "";
 
@@ -59,7 +60,9 @@ public class MenuScene extends Scene {
                 if (menu.isSelectedEnabled()) ctx.getScenes().changeTo(new GameModeScene(ctx));
                 else message = "Finish Story Mode to unlock Game Mode.";
             }
-            case 2 -> System.exit(0);
+            case 2 -> ctx.getScenes().changeTo(new LeaderboardScene(ctx));
+            case 3 -> ctx.getScenes().changeTo(new LoginScene(ctx));
+            case 4 -> System.exit(0);
             default -> { }
         }
     }
@@ -80,8 +83,17 @@ public class MenuScene extends Scene {
             g.setColor(Config.ACCENT);
             g.setFont(Config.FONT);
             GFX.drawCentered(g, "A short puzzling plot-driven game", Config.WIDTH / 2, 190);
-            ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 40, 250, 200, 250);            menu.render(g, Config.WIDTH / 2, 310, 55);
+
+            ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 40, 250, 200, 250);
+            menu.render(g, Config.WIDTH / 2, 265, 46);
+
             g.setFont(Config.FONT_SMALL);
+            g.setColor(ApiClient.isLoggedIn() ? Config.ACCENT : Config.TEXT);
+            String accText = ApiClient.isLoggedIn()
+                    ? "Account: " + ApiClient.getLoggedInUser()
+                    : "Account: Offline";
+            GFX.drawRight(g, accText, Config.WIDTH - 24, 34);
+
             g.setColor(Config.TEXT);
             if (!message.isEmpty()) GFX.drawCentered(g, message, Config.WIDTH / 2, 500);
             GFX.drawCentered(g, "Up/Down: select   |   SPACE: confirm   |   F1: VHS   |   F2: mute",

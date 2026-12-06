@@ -4,7 +4,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 
 /** Mengelola scene aktif dan transisi fade out / fade in antar scene. */
-public class SceneManager {
+public class    SceneManager {
     private enum Phase { NONE, FADE_OUT, FADE_IN }
 
     private static final double FADE_SECONDS = 0.6;
@@ -61,6 +61,10 @@ public class SceneManager {
     }
 
     public void keyPressed(int keyCode) {
+
         if (phase == Phase.NONE && current != null) current.keyPressed(keyCode);
+    }
+    public void keyTyped(char c) {
+        if (current != null) current.keyTyped(c);
     }
 }

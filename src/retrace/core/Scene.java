@@ -18,4 +18,6 @@ public abstract class Scene {
     public abstract void render(Graphics2D g);
 
     public abstract void keyPressed(int keyCode);
+
+    public void keyTyped(char c) { }
 }

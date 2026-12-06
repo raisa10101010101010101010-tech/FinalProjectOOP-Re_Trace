@@ -35,6 +35,10 @@ public class GamePanel extends JPanel {
                 if (code == KeyEvent.VK_F2) { ctx.getMusic().toggleMute(); return; }
                 if (ctx.getInput().press(code)) scenes.keyPressed(code);
             }
+            @Override
+            public void keyTyped(KeyEvent e) {
+                scenes.keyTyped(e.getKeyChar());
+            }
 
             @Override
             public void keyReleased(KeyEvent e) {
