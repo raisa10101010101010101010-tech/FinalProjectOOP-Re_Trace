@@ -142,7 +142,7 @@ public class LoginScene extends Scene {
 
         if (!status.isEmpty()) {
             g.setFont(Config.FONT_SMALL);
-            g.setColor(statusOk ? new Color(130, 230, 150) : new Color(255, 110, 110));
+            g.setColor(statusOk ? new Color(130, 230, 150) : Color.BLACK);
             GFX.drawCentered(g, status, cx, 485);
         }
 
