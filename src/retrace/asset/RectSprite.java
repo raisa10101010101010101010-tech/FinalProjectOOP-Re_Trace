@@ -6,7 +6,6 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics2D;
 
-/** Placeholder: persegi berwarna dengan label singkat. */
 public class RectSprite implements Sprite {
     private final Color fill;
     private final Color border;

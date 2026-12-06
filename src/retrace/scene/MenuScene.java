@@ -80,8 +80,7 @@ public class MenuScene extends Scene {
             g.setColor(Config.ACCENT);
             g.setFont(Config.FONT);
             GFX.drawCentered(g, "A short puzzling plot-driven game", Config.WIDTH / 2, 190);
-            ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 70, 240, 120, 170);
-            menu.render(g, Config.WIDTH / 2, 310, 55);
+            ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 40, 250, 200, 250);            menu.render(g, Config.WIDTH / 2, 310, 55);
             g.setFont(Config.FONT_SMALL);
             g.setColor(Config.TEXT);
             if (!message.isEmpty()) GFX.drawCentered(g, message, Config.WIDTH / 2, 500);

@@ -197,7 +197,7 @@ public class StoryScene extends Scene implements MiniGameObserver {
     }
 
     private void renderIntro(Graphics2D g) {
-        ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 60, 210, 140, 200);
+        ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 30, 190, 190, 238);
         int tx = 240;
 
         g.setColor(Config.ACCENT);
