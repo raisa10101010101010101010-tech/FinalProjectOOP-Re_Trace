@@ -9,6 +9,14 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * The Story Mode script: the main character is trapped in a coma, and their mind
+ * climbs back toward waking by reliving memories, one minigame at a time. Four
+ * arcs of three memories each, growing harder as the light gets closer.
+ *
+ * Everything here is content. The stage list, tiers and colours are built once in
+ * the static block from {@link #ARCS}, {@link #TITLES} and {@link #INTROS}.
+ */
 public final class StoryScript {
     public record StageDefinition(int arc, int memory, MiniGameType type, int tier,
                                   Color background, String title, String introText) { }
@@ -24,27 +32,81 @@ public final class StoryScript {
             {S, N, N}
     };
 
-    private static final String[] ARC_TEXT = {
-            "[PLACEHOLDER PLOT] Arc 1. Darkness, cold, and a faint voice calling from far away.",
-            "[PLACEHOLDER PLOT] Arc 2. The memories start to form a path back.",
-            "[PLACEHOLDER PLOT] Arc 3. Some memories hurt. Choose which ones to keep.",
-            "[PLACEHOLDER PLOT] Arc 4. The light is close. One last push to wake up."
+    private static final String[][] TITLES = {
+            {"The First Shape", "Too Much Noise", "Keep Moving"},
+            {"A Face in the Fog", "The Long Hallway", "Her Handwriting"},
+            {"The Last Good Day", "The Day It Happened", "What to Bury"},
+            {"Toward the Light", "Why You Must Wake", "Open Your Eyes"}
+    };
+
+    private static final String[][] INTROS = {
+            {
+                    "Cold, and dark, and far above the black a monitor is beeping. "
+                            + "A shape presses against the inside of your eyes. Trace it, and remember what it was.",
+                    "Fragments crowd in, and most of them mean nothing. Clear away the noise and keep only what is "
+                            + "safe to hold. Uncover the wrong one and it drags you back under.",
+                    "A single thread of memory slips past you. Follow it and never stop, or it is gone. "
+                            + "The more you gather, the more of yourself comes back."
+            },
+            {
+                    "The dark is thinner here. Another picture forms, softer than the first. "
+                            + "Someone, you are sure of it now, was always in the room with you.",
+                    "You are moving faster. Memories line the hallway like doors, and you take them one after another, "
+                            + "chasing the warmth waiting at the end.",
+                    "A note, left on the table years ago. The letters return a box at a time. "
+                            + "Once, you read it every single morning."
+            },
+            {
+                    "This memory you want to keep. Gather every piece before it fades, "
+                            + "even as it speeds up and tries to leave you behind.",
+                    "Here the memory turns sharp. Part of it you must face, part of it will only pull you down. "
+                            + "Choose with care which pieces to uncover.",
+                    "Guilt hides among the rest, waiting to be stepped on. Mark what should stay buried, "
+                            + "and reveal only what helps you rise."
+            },
+            {
+                    "The beeping is louder now, and closer. Race along the last thread, faster than before, "
+                            + "and do not look back.",
+                    "Almost there. One more picture, the clearest yet. "
+                            + "It is the whole reason you have been fighting your way up.",
+                    "The final shape waits behind your eyelids. Fill it in, "
+                            + "and let the light through."
+            }
+    };
+
+    private static final String[] ARC_TITLES = {
+            "The Drowning Dark",
+            "A Path Through the Fog",
+            "The Sharp Memories",
+            "The Climb to Waking"
+    };
+
+    private static final String[] ARC_INTROS = {
+            "You are somewhere beneath the surface of yourself, where the coma keeps you. "
+                    + "The only way up is back through what you remember.",
+            "The deepest dark is behind you now. The memories begin to line up, "
+                    + "and one after another they point the way home.",
+            "Not every memory wants to be found. The ones that cut the deepest "
+                    + "are the ones that can still drag you back under.",
+            "The surface is close enough to feel. Everything you have gathered "
+                    + "carries you upward, toward the light, toward waking."
     };
 
     private static final String[] ERROR_LINES = {
-            "[PLACEHOLDER PLOT] This memory is blurring... someone is calling your name.",
-            "[PLACEHOLDER PLOT] Darkness creeps in. You almost forgot why you must wake up.",
-            "[PLACEHOLDER PLOT] One more mistake and this memory will fade away.",
-            "[PLACEHOLDER PLOT] The voice is getting farther away.",
-            "[PLACEHOLDER PLOT] Cold. You can barely feel anything.",
-            "[PLACEHOLDER PLOT] Too dark to see."
+            "The picture blurs. Hold on, someone out there is still calling your name.",
+            "The dark leans in. For a moment you forget why you are climbing at all.",
+            "Your grip is slipping. A few more slips and this memory is lost for good.",
+            "The beeping grows faint, farther away than before.",
+            "Cold spreads through you. You can barely feel the thread in your hand.",
+            "Almost no light is left. Steady now, and breathe."
     };
 
     public static final String FAIL_TEXT =
-            "[PLACEHOLDER PLOT] This memory is too faint to hold on to. You must trace it once more.";
+            "The memory slips through your fingers and falls dark. Breathe, and trace it again from the start.";
 
     public static final String ENDING_TEXT =
-            "[PLACEHOLDER PLOT] Light pierces the dark. Slowly, your eyes open... you finally wake up.";
+            "Warmth creeps back into your hands, and the beeping steadies into something kinder. "
+                    + "Light spills past your eyelids, and at last your eyes open. You are awake.";
 
     private static final List<StageDefinition> STAGES = new ArrayList<>();
 
@@ -61,10 +123,7 @@ public final class StoryScript {
                 int k = seen.merge(type, 1, Integer::sum) - 1;
                 int tier = tierFor(k, totals.get(type));
                 Color background = Color.getHSBColor(hues[a], 0.45f, 0.55f + 0.08f * m);
-                String intro = m == 0 ? ARC_TEXT[a]
-                        : "[PLACEHOLDER PLOT] Arc " + (a + 1) + ", memory " + (m + 1) + ". The path continues.";
-                STAGES.add(new StageDefinition(a, m, type, tier, background,
-                        "Arc " + (a + 1) + " - Memory " + (m + 1), intro));
+                STAGES.add(new StageDefinition(a, m, type, tier, background, TITLES[a][m], INTROS[a][m]));
             }
         }
     }
@@ -73,6 +132,16 @@ public final class StoryScript {
 
     private static int tierFor(int occurrence, int total) {
         return total <= 1 ? 0 : Math.round(occurrence * (float) (PuzzleFactory.TIERS - 1) / (total - 1));
+    }
+
+    public static int arcCount() { return ARCS.length; }
+
+    public static String arcTitle(int arc) {
+        return ARC_TITLES[Math.max(0, Math.min(arc, ARC_TITLES.length - 1))];
+    }
+
+    public static String arcIntro(int arc) {
+        return ARC_INTROS[Math.max(0, Math.min(arc, ARC_INTROS.length - 1))];
     }
 
     public static int stageCount() { return STAGES.size(); }

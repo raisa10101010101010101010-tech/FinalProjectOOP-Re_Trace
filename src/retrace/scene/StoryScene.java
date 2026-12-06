@@ -185,8 +185,9 @@ public class StoryScene extends Scene implements MiniGameObserver {
             renderIntro(g);
             return;
         }
-        HUD.draw(g, game, "Memory " + (stageIndex + 1) + "/" + StoryScript.stageCount()
-                + "  -  " + stage.title() + "  -  " + data.getDifficulty().getLabel(), "ESC: pause");
+        HUD.draw(g, game, "Arc " + (stage.arc() + 1) + ": " + StoryScript.arcTitle(stage.arc())
+                + "  -  Memory " + (stageIndex + 1) + "/" + StoryScript.stageCount()
+                + "  -  " + data.getDifficulty().getLabel(), "ESC: pause");
         HUD.drawGame(g, game);
         overlay.render(g, phase == Phase.PLAYING);
 
@@ -196,12 +197,29 @@ public class StoryScene extends Scene implements MiniGameObserver {
     }
 
     private void renderIntro(Graphics2D g) {
-        ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 60, 200, 140, 200);
+        ctx.getAssets().draw(g, SpriteId.MC_PORTRAIT, 60, 210, 140, 200);
+        int tx = 240;
+
+        g.setColor(Config.ACCENT);
+        g.setFont(Config.FONT);
+        g.drawString("Arc " + (stage.arc() + 1) + ": " + StoryScript.arcTitle(stage.arc()), tx, 170);
+
         g.setColor(Config.TEXT);
         g.setFont(Config.FONT_BIG);
-        g.drawString(stage.title() + " - " + stage.type().getLabel(), 240, 220);
+        g.drawString(stage.title() + " - " + stage.type().getLabel(), tx, 212);
+
         g.setFont(Config.FONT);
-        GFX.drawWrapped(g, stage.introText(), 240, 270, 500, 30);
+        if (stage.memory() == 0) {
+            // First memory of an arc also opens the arc.
+            g.setColor(Config.ACCENT);
+            GFX.drawWrapped(g, StoryScript.arcIntro(stage.arc()), tx, 255, 500, 28);
+            g.setColor(Config.TEXT);
+            GFX.drawWrapped(g, stage.introText(), tx, 360, 500, 28);
+        } else {
+            g.setColor(Config.TEXT);
+            GFX.drawWrapped(g, stage.introText(), tx, 262, 500, 30);
+        }
+
         g.setFont(Config.FONT_SMALL);
         GFX.drawCentered(g, "[SPACE] begin", Config.WIDTH / 2, 565);
     }
