@@ -2,6 +2,7 @@ package retrace.minigame;
 
 import retrace.core.Difficulty;
 import retrace.core.GameContext;
+import retrace.puzzle.Puzzle;
 
 public enum MiniGameType {
     NONOGRAM("Nonogram"),
@@ -18,12 +19,11 @@ public enum MiniGameType {
 
     public String getKey() { return name().toLowerCase(); }
 
-    /** Factory: membuat minigame sesuai tipe. */
-    public MiniGame create(GameContext ctx, Difficulty difficulty) {
+    public MiniGameStrategy createStrategy(GameContext ctx, Puzzle puzzle, Difficulty difficulty) {
         return switch (this) {
-            case NONOGRAM -> new NonogramGame(ctx, difficulty);
-            case SNAKE -> new SnakeGame(ctx, difficulty);
-            case MINESWEEPER -> new MinesweeperGame(ctx, difficulty);
+            case NONOGRAM -> new NonogramGame(ctx, puzzle, difficulty);
+            case SNAKE -> new SnakeGame(ctx, puzzle, difficulty);
+            case MINESWEEPER -> new MinesweeperGame(ctx, puzzle, difficulty);
         };
     }
 }

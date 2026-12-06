@@ -3,24 +3,17 @@ package retrace.minigame;
 import retrace.core.Difficulty;
 import retrace.core.GameContext;
 
-import java.awt.Graphics2D;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Kelas dasar semua minigame: menghitung kesalahan, waktu, dan status menang/gagal. */
-public abstract class MiniGame {
+/** Shared state for all minigames: errors, time, win/fail, and observer notification. */
+public abstract class MiniGame implements MiniGameStrategy {
     public enum State { PLAYING, WON, FAILED }
-
-    public interface Listener {
-        void onError(MiniGame source, int errorCount);
-
-        void onWin(MiniGame source, int score);
-
-        void onFail(MiniGame source);
-    }
 
     protected final GameContext ctx;
     private final MiniGameType type;
     private final Difficulty difficulty;
-    private Listener listener;
+    private final List<MiniGameObserver> observers = new ArrayList<>();
     private State state = State.PLAYING;
     private int errors;
     private double elapsed;
@@ -31,14 +24,17 @@ public abstract class MiniGame {
         this.difficulty = difficulty;
     }
 
-    public void setListener(Listener listener) { this.listener = listener; }
+    @Override
+    public void addObserver(MiniGameObserver observer) { observers.add(observer); }
 
+    @Override
     public final void update(double dt) {
         if (state != State.PLAYING) return;
         if (isClockRunning()) elapsed += dt;
         onUpdate(dt);
     }
 
+    @Override
     public final void keyPressed(int keyCode) {
         if (state == State.PLAYING) onKeyPressed(keyCode);
     }
@@ -51,39 +47,41 @@ public abstract class MiniGame {
 
     protected abstract int computeScore();
 
-    public abstract void render(Graphics2D g, int x, int y, int w, int h);
+    protected final void publish(PlayerInput.Action action, int row, int col, boolean valid) {
+        PlayerInput input = new PlayerInput(action, row, col, valid);
+        for (MiniGameObserver o : observers) o.onPlayerInput(this, input);
+    }
 
-    public abstract String getStatus();
-
-    public abstract String getControlsHint();
-
-    /** Kesalahan ke-N. Gagal bila jumlah kesalahan melebihi batas kesulitan. */
+    /** The player may err up to the difficulty's limit; one more error fails the minigame. */
     protected final void registerError() {
         if (state != State.PLAYING) return;
         errors++;
         boolean failed = errors > difficulty.getAllowedErrors();
         if (failed) state = State.FAILED;
-        if (listener != null) {
-            listener.onError(this, errors);
-            if (failed) listener.onFail(this);
+        for (MiniGameObserver o : observers) {
+            o.onError(this, errors);
+            if (failed) o.onFail(this);
         }
     }
 
     protected final void win() {
         if (state != State.PLAYING) return;
         state = State.WON;
-        if (listener != null) listener.onWin(this, computeScore());
+        int score = computeScore();
+        for (MiniGameObserver o : observers) o.onWin(this, score);
     }
 
+    @Override
     public String getTitle() { return type.getLabel(); }
 
-    public MiniGameType getType() { return type; }
-
+    @Override
     public Difficulty getDifficulty() { return difficulty; }
 
-    public State getState() { return state; }
-
+    @Override
     public int getErrors() { return errors; }
 
+    @Override
     public double getElapsed() { return elapsed; }
+
+    public State getState() { return state; }
 }

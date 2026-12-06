@@ -1,135 +1,96 @@
 package retrace.minigame;
 
-import retrace.core.Config;
-import retrace.core.Difficulty;
-import retrace.core.GameContext;
-import retrace.core.GFX;
-import retrace.sprite.SpriteId;
+import retrace.asset.SpriteId;
+import retrace.command.*;
+import retrace.core.*;
+import retrace.puzzle.*;
 
 import java.awt.Font;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Random;
 
 public class NonogramGame extends MiniGame {
-    private static final int EMPTY = 0;
-    private static final int FILLED = 1;
-    private static final int MARKED = 2;
+    private final NonogramMap map;
+    private final NonogramBoard board;
+    private final CommandHistory history = new CommandHistory();
+    private int cursorRow, cursorCol;
 
-    /** Gambar placeholder ("ingatan"). Hanya puzzle dengan solusi unik. */
-    private static final String[][] PUZZLES = {
-            {".#.#.", "#####", "#####", ".###.", "..#.."},
-            {".#.#.", ".#.#.", ".....", "#...#", ".###."},
-            {"..#..", ".###.", "#####", "..#..", "..#.."}
-    };
-
-    private final int rows;
-    private final int cols;
-    private final boolean[][] solution;
-    private final int[][] cells;
-    private final List<List<Integer>> rowClues = new ArrayList<>();
-    private final List<List<Integer>> colClues = new ArrayList<>();
-    private int cursorRow;
-    private int cursorCol;
-    private int remaining;
-
-    public NonogramGame(GameContext ctx, Difficulty difficulty) {
+    public NonogramGame(GameContext ctx, Puzzle puzzle, Difficulty difficulty) {
         super(ctx, MiniGameType.NONOGRAM, difficulty);
-        String[] picture = PUZZLES[new Random().nextInt(PUZZLES.length)];
-        rows = picture.length;
-        cols = picture[0].length();
-        solution = new boolean[rows][cols];
-        cells = new int[rows][cols];
-        for (int r = 0; r < rows; r++) {
-            for (int c = 0; c < cols; c++) {
-                solution[r][c] = picture[r].charAt(c) == '#';
-                if (solution[r][c]) remaining++;
-            }
-        }
-        for (int r = 0; r < rows; r++) rowClues.add(clueOf(solution[r]));
-        for (int c = 0; c < cols; c++) {
-            boolean[] column = new boolean[rows];
-            for (int r = 0; r < rows; r++) column[r] = solution[r][c];
-            colClues.add(clueOf(column));
-        }
-    }
-
-    private static List<Integer> clueOf(boolean[] line) {
-        List<Integer> clue = new ArrayList<>();
-        int run = 0;
-        for (boolean filled : line) {
-            if (filled) {
-                run++;
-            } else if (run > 0) {
-                clue.add(run);
-                run = 0;
-            }
-        }
-        if (run > 0) clue.add(run);
-        if (clue.isEmpty()) clue.add(0);
-        return clue;
+        map = PuzzleFactory.createNonogramMap(puzzle);
+        board = new NonogramBoard(map);
     }
 
     @Override
     protected void onKeyPressed(int key) {
         switch (key) {
             case KeyEvent.VK_UP -> cursorRow = Math.max(0, cursorRow - 1);
-            case KeyEvent.VK_DOWN -> cursorRow = Math.min(rows - 1, cursorRow + 1);
+            case KeyEvent.VK_DOWN -> cursorRow = Math.min(map.getHeight() - 1, cursorRow + 1);
             case KeyEvent.VK_LEFT -> cursorCol = Math.max(0, cursorCol - 1);
-            case KeyEvent.VK_RIGHT -> cursorCol = Math.min(cols - 1, cursorCol + 1);
+            case KeyEvent.VK_RIGHT -> cursorCol = Math.min(map.getWidth() - 1, cursorCol + 1);
             case KeyEvent.VK_SPACE -> fill();
-            case KeyEvent.VK_SHIFT -> mark();
+            case KeyEvent.VK_SHIFT -> markOrErase();
+            case KeyEvent.VK_Z -> history.undo();
             default -> { }
         }
     }
 
     private void fill() {
-        if (cells[cursorRow][cursorCol] == FILLED) return;
-        if (solution[cursorRow][cursorCol]) {
-            cells[cursorRow][cursorCol] = FILLED;
-            remaining--;
-            if (remaining == 0) win();
+        if (board.get(cursorRow, cursorCol) == NonogramBoard.FILLED) return;
+        if (map.isFilled(cursorRow, cursorCol)) {
+            history.run(new FillBoxCommand(board, cursorRow, cursorCol));
+            publish(PlayerInput.Action.FILL, cursorRow, cursorCol, true);
+            if (board.getRemaining() == 0) win();
         } else {
-            cells[cursorRow][cursorCol] = MARKED;
+            history.run(new MarkBoxCommand(board, cursorRow, cursorCol)); // wrong guess is auto-marked
+            publish(PlayerInput.Action.FILL, cursorRow, cursorCol, false);
             registerError();
         }
     }
 
-    private void mark() {
-        int value = cells[cursorRow][cursorCol];
-        if (value == FILLED) return;
-        if (value == MARKED) {
-            cells[cursorRow][cursorCol] = EMPTY;
-        } else if (solution[cursorRow][cursorCol]) {
+    private void markOrErase() {
+        int state = board.get(cursorRow, cursorCol);
+        if (state == NonogramBoard.FILLED) return;
+        if (state == NonogramBoard.MARKED) {
+            history.run(new EraseCommand(board, cursorRow, cursorCol));
+            publish(PlayerInput.Action.ERASE, cursorRow, cursorCol, true);
+        } else if (map.isFilled(cursorRow, cursorCol)) {
+            publish(PlayerInput.Action.MARK, cursorRow, cursorCol, false);
             registerError();
         } else {
-            cells[cursorRow][cursorCol] = MARKED;
+            history.run(new MarkBoxCommand(board, cursorRow, cursorCol));
+            publish(PlayerInput.Action.MARK, cursorRow, cursorCol, true);
         }
     }
 
     @Override
     protected int computeScore() {
-        return Math.max(100, 1000 - getErrors() * 150 - (int) getElapsed() * 3);
+        return Math.max(100, map.getWidth() * map.getHeight() * 20 - getErrors() * 150 - (int) getElapsed());
     }
 
     @Override
-    public String getStatus() { return "Sisa kotak: " + remaining; }
+    public String getStatus() { return "Boxes left: " + board.getRemaining(); }
 
     @Override
-    public String getControlsHint() { return "Arrow: gerak | SPACE: isi | SHIFT: tandai X"; }
+    public String getControlsHint() { return "Arrows: move | SPACE: fill | SHIFT: mark/erase | Z: undo"; }
 
-    private static int maxSize(List<List<Integer>> clues) {
+    private int maxClue(boolean rowAxis) {
+        int count = rowAxis ? map.getHeight() : map.getWidth();
         int max = 1;
-        for (List<Integer> clue : clues) max = Math.max(max, clue.size());
+        for (int i = 0; i < count; i++) {
+            max = Math.max(max, (rowAxis ? map.getRowClue(i) : map.getColClue(i)).length);
+        }
         return max;
+    }
+
+    private static int[] shown(int[] clue) {
+        return clue.length == 0 ? new int[]{0} : clue;
     }
 
     @Override
     public void render(Graphics2D g, int x, int y, int w, int h) {
-        int rowSlots = maxSize(rowClues);
-        int colSlots = maxSize(colClues);
+        int cols = map.getWidth(), rows = map.getHeight();
+        int rowSlots = maxClue(true), colSlots = maxClue(false);
         int cell = Math.min(56, Math.min(w / (cols + rowSlots), h / (rows + colSlots)));
         int gx = x + (w - (cols + rowSlots) * cell) / 2 + rowSlots * cell;
         int gy = y + (h - (rows + colSlots) * cell) / 2 + colSlots * cell;
@@ -137,30 +98,27 @@ public class NonogramGame extends MiniGame {
         g.setFont(new Font(Font.MONOSPACED, Font.BOLD, cell / 2));
         g.setColor(Config.TEXT);
         for (int r = 0; r < rows; r++) {
-            List<Integer> clue = rowClues.get(r);
-            for (int i = 0; i < clue.size(); i++) {
-                GFX.centerText(g, String.valueOf(clue.get(i)),
-                        gx - (clue.size() - i) * cell, gy + r * cell, cell, cell);
+            int[] clue = shown(map.getRowClue(r));
+            for (int i = 0; i < clue.length; i++) {
+                GFX.centerText(g, String.valueOf(clue[i]), gx - (clue.length - i) * cell, gy + r * cell, cell, cell);
             }
         }
         for (int c = 0; c < cols; c++) {
-            List<Integer> clue = colClues.get(c);
-            for (int i = 0; i < clue.size(); i++) {
-                GFX.centerText(g, String.valueOf(clue.get(i)),
-                        gx + c * cell, gy - (clue.size() - i) * cell, cell, cell);
+            int[] clue = shown(map.getColClue(c));
+            for (int i = 0; i < clue.length; i++) {
+                GFX.centerText(g, String.valueOf(clue[i]), gx + c * cell, gy - (clue.length - i) * cell, cell, cell);
             }
         }
-
         for (int r = 0; r < rows; r++) {
             for (int c = 0; c < cols; c++) {
-                SpriteId id = switch (cells[r][c]) {
-                    case FILLED -> SpriteId.NONOGRAM_FILLED;
-                    case MARKED -> SpriteId.NONOGRAM_MARK;
+                SpriteId id = switch (board.get(r, c)) {
+                    case NonogramBoard.FILLED -> SpriteId.NONOGRAM_FILLED;
+                    case NonogramBoard.MARKED -> SpriteId.NONOGRAM_MARK;
                     default -> SpriteId.NONOGRAM_EMPTY;
                 };
-                ctx.getSprites().draw(g, id, gx + c * cell + 1, gy + r * cell + 1, cell - 2, cell - 2);
+                ctx.getAssets().draw(g, id, gx + c * cell + 1, gy + r * cell + 1, cell - 2, cell - 2);
             }
         }
-        ctx.getSprites().draw(g, SpriteId.CURSOR, gx + cursorCol * cell, gy + cursorRow * cell, cell, cell);
+        ctx.getAssets().draw(g, SpriteId.CURSOR, gx + cursorCol * cell, gy + cursorRow * cell, cell, cell);
     }
 }
