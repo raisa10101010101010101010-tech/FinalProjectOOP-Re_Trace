@@ -12,7 +12,7 @@ public class Main {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             GameContext ctx = new GameContext();
-            ctx.getScenes().setImmediate(new MenuScene(ctx));
+            ctx.getScenes().setImmediate(new MenuScene(ctx, true)); // true = play the opening animation
 
             JFrame frame = new JFrame("Re:Trace");
             frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
